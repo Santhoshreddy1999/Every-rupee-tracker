@@ -5,6 +5,7 @@ import { CHANNELS, categoryById, channelById, type ChannelId } from "@/lib/catal
 import { dayHeading } from "@/lib/dates";
 import { formatRupees } from "@/lib/money";
 import type { Transaction } from "@/lib/types";
+import { SourceBadge } from "@/components/source-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
@@ -78,7 +79,10 @@ export function ActivityList({
                           {app.mark}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{transaction.payee}</span>
+                          <span className="flex items-center gap-1.5">
+                            <span className="truncate text-sm font-medium">{transaction.payee}</span>
+                            <SourceBadge source={transaction.source} />
+                          </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {app.label} · {categoryById(transaction.category).label}
                             {transaction.note ? ` · ${transaction.note}` : ""}

@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 export async function LedgerScreen({
   searchParams,
 }: {
-  searchParams: Promise<{ month?: string | string[] }>;
+  searchParams: Promise<{ month?: string | string[]; shared?: string | string[]; title?: string | string[]; link?: string | string[] }>;
 }) {
   await connection();
   const headerList = await headers();
@@ -26,6 +26,10 @@ export async function LedgerScreen({
   const params = await searchParams;
   const requested = typeof params.month === "string" ? params.month : "";
   const month = isMonthId(requested) ? requested : currentMonth();
+  const sharedParts = [params.title, params.shared, params.link]
+    .map((value) => (typeof value === "string" ? value.trim() : ""))
+    .filter((value, index, all) => value && all.indexOf(value) === index);
+  const shared = sharedParts.length ? sharedParts.join("\n").slice(0, 6000) : null;
 
   let ledger: LedgerView | null = null;
   try {
@@ -35,7 +39,7 @@ export async function LedgerScreen({
     console.error(message.replace(/postgres(?:ql)?:\/\/\S+/gi, "postgres://redacted"));
   }
   if (!ledger) return <LedgerProblem />;
-  return <LedgerApp initial={ledger} viewerName={identity.name} />;
+  return <LedgerApp initial={ledger} viewerName={identity.name} shared={shared} />;
 }
 
 function SignedOut({

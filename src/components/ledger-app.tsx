@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { Home, List, Plus } from "lucide-react";
+import { Download, Home, Inbox, List, Plus, Target } from "lucide-react";
 import { ActivityList } from "@/components/activity-list";
 import { Dashboard } from "@/components/dashboard";
+import { ImportView } from "@/components/import-view";
+import { PlanView } from "@/components/plan-view";
 import { draftFrom, freshDraft, LogForm, rememberDraft, type Draft } from "@/components/log-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,13 +17,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { ChannelId } from "@/lib/catalog";
+import { request, readLedger, unwrapLedger } from "@/lib/client";
 import { isMonthId, monthLabel, shiftMonth } from "@/lib/dates";
 import type { LedgerView, Transaction } from "@/lib/types";
 
-type View = "home" | "log" | "activity";
+type View = "home" | "log" | "activity" | "import" | "plan";
 
-export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewerName: string }) {
-  const [view, setView] = useState<View>("home");
+export function LedgerApp({ initial, viewerName, shared }: { initial: LedgerView; viewerName: string; shared: string | null }) {
+  const [view, setView] = useState<View>(shared ? "import" : "home");
   const [ledger, setLedger] = useState(initial);
   const [draft, setDraft] = useState<Draft>(() => ({
     id: null,
@@ -32,6 +35,7 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
     payee: "",
     note: "",
     occurredOn: initial.today,
+    repeat: false,
   }));
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -111,7 +115,7 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
       };
       const data = draft.id
         ? await request(`/api/transactions/${draft.id}`, "PATCH", payload)
-        : await request("/api/transactions", "POST", payload);
+        : await request("/api/transactions", "POST", { ...payload, repeatMonthly: draft.repeat });
       const next = unwrapLedger(data);
       rememberDraft(draft);
       setLedger(next.ledger);
@@ -122,9 +126,11 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
           ? "Example month cleared. Your entry is saved."
           : draft.id
             ? "Entry updated."
-            : draft.kind === "credit"
-              ? "Credit saved."
-              : "Spend saved.",
+            : draft.repeat
+              ? `Saved. ${draft.payee.trim()} now repeats every month.`
+              : draft.kind === "credit"
+                ? "Credit saved."
+                : "Spend saved.",
       );
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Couldn't save that entry.");
@@ -184,7 +190,20 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
     window.history.pushState({ month }, "", url);
   }
 
-  const title = view === "log" ? (draft.id ? "Edit entry" : draft.kind === "credit" ? "Add credit" : "Log a spend") : view === "activity" ? "Activity" : "This month";
+  const titles: Record<View, string> = {
+    home: "This month",
+    log: draft.id ? "Edit entry" : draft.kind === "credit" ? "Add credit" : "Log a spend",
+    activity: "Activity",
+    import: "Import payments",
+    plan: "Plan",
+  };
+  const title = titles[view];
+
+  function changed(next: LedgerView, message: string) {
+    setLedger(next);
+    syncMonth(next.month);
+    setNotice(message);
+  }
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-6xl lg:px-0">
@@ -196,7 +215,18 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
           <NavButton active={view === "home"} onClick={() => setView("home")} label="Home" />
           <NavButton active={view === "log"} onClick={() => openSpend()} label="Log" />
           <NavButton active={view === "activity"} onClick={() => setView("activity")} label="Activity" />
+          <NavButton active={view === "import"} onClick={() => setView("import")} label="Import" />
+          <NavButton active={view === "plan"} onClick={() => setView("plan")} label="Plan" />
         </nav>
+        <div className="mt-auto space-y-1 text-sm">
+          <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Export CSV</p>
+          <a className="flex items-center gap-2 py-1 text-teal" href={`/api/export?month=${ledger.month}`} download>
+            <Download className="size-4" /> {ledger.monthLabel}
+          </a>
+          <a className="flex items-center gap-2 py-1 text-teal" href="/api/export?month=all" download>
+            <Download className="size-4" /> Every month
+          </a>
+        </div>
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
@@ -251,6 +281,8 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
               onActivity={() => setView("activity")}
               onLoadSample={() => void loadSample()}
               onClearSample={() => void clearSample()}
+              onPlan={() => setView("plan")}
+              onImport={() => setView("import")}
             />
           ) : null}
           {view === "log" ? (
@@ -266,20 +298,40 @@ export function LedgerApp({ initial, viewerName }: { initial: LedgerView; viewer
               }}
             />
           ) : null}
+          {view === "import" ? (
+            <ImportView
+              ledger={ledger}
+              shared={shared}
+              onImported={(result) => {
+                setView("home");
+                changed(
+                  result.ledger,
+                  `${result.imported} ${result.imported === 1 ? "entry" : "entries"} added${result.skipped ? `, ${result.skipped} already logged` : ""}.${result.clearedSample ? " Example month cleared." : ""}`,
+                );
+              }}
+            />
+          ) : null}
+          {view === "plan" ? <PlanView key={`${ledger.plan.savingsTargetPaise}-${ledger.plan.budgets.map((b) => `${b.category}:${b.limitPaise}`).join()}`} ledger={ledger} onChange={changed} /> : null}
           {view === "activity" ? <ActivityList transactions={ledger.transactions} monthLabel={ledger.monthLabel} onEdit={openEdit} /> : null}
         </main>
       </div>
 
       <nav className={`fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 backdrop-blur lg:hidden ${view === "log" ? "hidden" : ""}`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }} aria-label="Sections">
-        <div className="mx-auto grid max-w-lg grid-cols-3">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
           <TabButton active={view === "home"} label="Home" onClick={() => setView("home")}>
             <Home />
+          </TabButton>
+          <TabButton active={view === "activity"} label="Activity" onClick={() => setView("activity")}>
+            <List />
           </TabButton>
           <TabButton active={view === "log"} label="Log" onClick={() => openSpend()}>
             <Plus />
           </TabButton>
-          <TabButton active={view === "activity"} label="Activity" onClick={() => setView("activity")}>
-            <List />
+          <TabButton active={view === "import"} label="Import" onClick={() => setView("import")}>
+            <Inbox />
+          </TabButton>
+          <TabButton active={view === "plan"} label="Plan" onClick={() => setView("plan")}>
+            <Target />
           </TabButton>
         </div>
       </nav>
@@ -322,38 +374,4 @@ function TabButton({ active, label, onClick, children }: { active: boolean; labe
       {label}
     </button>
   );
-}
-
-async function readLedger(month: string): Promise<LedgerView> {
-  return unwrapLedger(await request(`/api/ledger?month=${month}`, "GET")).ledger;
-}
-
-async function request(url: string, method: string, body?: unknown) {
-  const response = await fetch(url, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: "no-store",
-  });
-  const data: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const message = data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "The ledger could not do that.";
-    throw new Error(message);
-  }
-  return data;
-}
-
-function unwrapLedger(data: unknown): { ledger: LedgerView; clearedSample: boolean } {
-  if (data && typeof data === "object" && "ledger" in data && isLedger((data as { ledger: unknown }).ledger)) {
-    return {
-      ledger: (data as { ledger: LedgerView }).ledger,
-      clearedSample: Boolean((data as { clearedSample?: boolean }).clearedSample),
-    };
-  }
-  if (isLedger(data)) return { ledger: data, clearedSample: false };
-  throw new Error("The ledger sent an unexpected response.");
-}
-
-function isLedger(value: unknown): value is LedgerView {
-  return Boolean(value && typeof value === "object" && "month" in value && "summary" in value && "transactions" in value);
 }

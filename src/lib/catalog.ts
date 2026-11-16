@@ -1,11 +1,12 @@
 export const CHANNELS = [
-  { id: "phonepe", label: "PhonePe", mark: "Pe", color: "#5f259f", upi: true },
-  { id: "gpay", label: "Google Pay", mark: "G", color: "#1a73e8", upi: true },
-  { id: "cred", label: "CRED", mark: "Cr", color: "#141414", upi: true },
-  { id: "amazonpay", label: "Amazon Pay", mark: "Ap", color: "#232f3e", upi: true },
-  { id: "bank", label: "Bank", mark: "Bk", color: "#0e6b62", upi: false },
-  { id: "cash", label: "Cash", mark: "₹", color: "#8a5a12", upi: false },
-  { id: "other", label: "Other", mark: "•", color: "#6a6258", upi: false },
+  { id: "phonepe", label: "PhonePe", mark: "Pe", color: "#5f259f", featured: true },
+  { id: "gpay", label: "Google Pay", mark: "G", color: "#1a73e8", featured: true },
+  { id: "cred", label: "CRED", mark: "Cr", color: "#141414", featured: true },
+  { id: "amazonpay", label: "Amazon Pay", mark: "Ap", color: "#232f3e", featured: true },
+  { id: "upi", label: "Other UPI", mark: "U", color: "#3b5bdb", featured: false },
+  { id: "bank", label: "Bank", mark: "Bk", color: "#0e6b62", featured: false },
+  { id: "cash", label: "Cash", mark: "₹", color: "#8a5a12", featured: false },
+  { id: "other", label: "Other", mark: "•", color: "#6a6258", featured: false },
 ] as const;
 
 export const CATEGORIES = [
@@ -44,6 +45,22 @@ export function channelById(id: string) {
 
 export function categoryById(id: string) {
   return CATEGORIES.find((category) => category.id === id) ?? CATEGORIES[CATEGORIES.length - 1];
+}
+
+export function channelFromLabel(value: string): ChannelId | null {
+  const key = value.trim().toLowerCase();
+  if (!key) return null;
+  return CHANNELS.find((channel) => channel.id === key || channel.label.toLowerCase() === key)?.id ?? null;
+}
+
+export function categoryFromLabel(value: string): CategoryId | null {
+  const key = value.trim().toLowerCase();
+  if (!key) return null;
+  return CATEGORIES.find((category) => category.id === key || category.label.toLowerCase() === key)?.id ?? null;
+}
+
+export function categoryFits(category: CategoryId, kind: EntryKind): boolean {
+  return (categoryById(category).kinds as readonly EntryKind[]).includes(kind);
 }
 
 export function categoriesFor(kind: EntryKind) {

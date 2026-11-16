@@ -50,6 +50,11 @@ test("insights warn when the pace will pass the salary", () => {
     spentPaise: 5_000_000,
     availablePaise: 9_200_000,
     remainingPaise: 4_200_000,
+    savingsTargetPaise: 0,
+    upcomingDebitPaise: 0,
+    spendablePaise: 4_200_000,
+    budgets: [],
+    previousByCategory: new Map(),
     daysLeft: 15,
     daysElapsed: 16,
     dailySafePaise: 280_000,
@@ -66,7 +71,7 @@ test("insights warn when the pace will pass the salary", () => {
   });
   assert.ok(insights.some((insight) => insight.id === "pace" && insight.tone === "warn"));
   assert.ok(insights.some((insight) => insight.title.includes("PhonePe")));
-  assert.ok(insights.length <= 4);
+  assert.ok(insights.length <= 5);
 });
 
 test("a spend cannot be filed as salary", () => {

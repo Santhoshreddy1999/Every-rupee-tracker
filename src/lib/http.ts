@@ -49,13 +49,15 @@ export function assertWrite(request: Request) {
   if (!allowed.has(originHost)) throw new LedgerError(403, "That request was blocked.");
 }
 
-export async function readJson(request: Request): Promise<unknown> {
+export async function readJson(request: Request, maxChars = 8_000): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
   if (!type.toLowerCase().includes("application/json")) {
     throw new LedgerError(415, "Send the entry as JSON.");
   }
+  const declared = Number(request.headers.get("content-length") ?? "0");
+  if (declared > maxChars * 4) throw new LedgerError(413, "That is too much to send at once.");
   const text = await request.text();
-  if (text.length > 8_000) throw new LedgerError(413, "That entry is too large.");
+  if (text.length > maxChars) throw new LedgerError(413, "That is too much to send at once.");
   try {
     return JSON.parse(text) as unknown;
   } catch {

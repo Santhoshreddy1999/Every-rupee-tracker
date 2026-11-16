@@ -18,6 +18,7 @@ export type Draft = {
   payee: string;
   note: string;
   occurredOn: string;
+  repeat: boolean;
 };
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"] as const;
@@ -36,6 +37,7 @@ export function freshDraft(kind: EntryKind, channel?: ChannelId): Draft {
     payee: kind === "credit" ? "Salary" : "",
     note: "",
     occurredOn: todayISO(),
+    repeat: false,
   };
 }
 
@@ -51,6 +53,7 @@ export function draftFrom(transaction: Transaction): Draft {
     payee: transaction.payee,
     note: transaction.note,
     occurredOn: transaction.occurredOn,
+    repeat: false,
   };
 }
 
@@ -95,6 +98,7 @@ export function LogForm({
       amount: draft.amount,
       note: draft.note,
       occurredOn: draft.occurredOn,
+      repeat: draft.repeat,
       payee: draft.payee || next.payee,
     });
   }
@@ -207,6 +211,22 @@ export function LogForm({
             onChange={(event) => onChange({ ...draft, occurredOn: event.target.value })}
           />
         </div>
+        {!draft.id ? (
+          <label className="flex items-start gap-3 rounded-2xl bg-card px-3 py-3 ring-1 ring-border">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-5 accent-[#0e6b62]"
+              checked={draft.repeat}
+              onChange={(event) => onChange({ ...draft, repeat: event.target.checked })}
+            />
+            <span className="text-sm">
+              <span className="block font-medium">Repeat every month</span>
+              <span className="block text-muted-foreground">
+                {draft.kind === "credit" ? "Salary posts itself" : "Rent, EMIs, and subscriptions post themselves"} on day {Number(draft.occurredOn.slice(8, 10)) || 1}. Stop it any time from Plan.
+              </span>
+            </span>
+          </label>
+        ) : null}
       </div>
 
       {error ? <p className="mt-4 text-sm text-spend">{error}</p> : null}
