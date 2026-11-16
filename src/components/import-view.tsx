@@ -308,10 +308,10 @@ function PreviewCard({ row, onChange }: { row: Row; onChange: (patch: Partial<Ro
           onChange={(event) => onChange({ include: event.target.checked })}
           aria-label={`Add ${row.payee || "this payment"}`}
         />
-        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_8rem]">
+        <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,1fr)_10rem]">
           <Input value={row.payee} maxLength={80} aria-label="Payee" className="h-10 bg-[#fbf8f2]" onChange={(event) => onChange({ payee: event.target.value })} />
           <div className="flex items-center gap-1">
-            <span className={`text-sm font-semibold ${row.kind === "credit" ? "text-credit" : ""}`}>{row.kind === "credit" ? "+₹" : "−₹"}</span>
+            <span className={`shrink-0 whitespace-nowrap text-sm font-semibold ${row.kind === "credit" ? "text-credit" : ""}`}>{row.kind === "credit" ? "+₹" : "−₹"}</span>
             <Input value={row.amount} inputMode="decimal" aria-label="Amount in rupees" className="h-10 bg-[#fbf8f2] text-right tabular-nums" onChange={(event) => onChange({ amount: event.target.value })} />
           </div>
           <div className="grid grid-cols-2 gap-2 sm:col-span-2 sm:grid-cols-4">
