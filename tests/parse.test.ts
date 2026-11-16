@@ -89,6 +89,20 @@ test("bank statement CSV with debit and credit columns and UPI narration", () =>
   assert.equal(result.rows[2].payee, "Bescom");
   assert.equal(result.rows[2].category, "bills");
   assert.equal(result.rows[2].ref, "632011457788");
+  assert.equal(result.rows[0].payee, "Acme Technologies");
+});
+
+test("hyphenated UPI and NEFT narrations keep the merchant name", () => {
+  const csv = [
+    "Date,Narration,Chq./Ref.No.,Withdrawal Amt.,Deposit Amt.,Closing Balance",
+    "14/11/26,UPI-ZEPTO MARKETPLACE-zepto@ybl-YESB0000001-512233445566-UPI,512233445566,812.00,,10000.00",
+    "13/11/26,NEFT CR-ACME TECH PVT LTD-SALARY,N123456,,92000.00,101000.00",
+  ].join("\n");
+  const result = parseStatement(csv, TODAY);
+  assert.equal(result.rows[0].payee, "Zepto Marketplace");
+  assert.equal(result.rows[0].ref, "512233445566");
+  assert.equal(result.rows[1].payee, "Acme Tech Pvt Ltd");
+  assert.equal(result.rows[1].category, "salary");
 });
 
 test("Every Rupee export reads back in", () => {

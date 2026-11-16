@@ -293,19 +293,26 @@ function prettyVpa(vpa: string): string {
 }
 
 function parseNarration(text: string): { payee: string; vpa: string; ref: string; kind: EntryKind | null } {
-  if (!/^\s*upi[/-]/i.test(text)) return { payee: "", vpa: "", ref: "", kind: null };
-  const parts = text.split(/[/]/).map((part) => part.trim()).filter(Boolean);
+  const head = /^\s*(upi|neft|imps|rtgs)(?:\s*(cr|dr))?\s*[/-]/i.exec(text);
+  if (!head) return { payee: "", vpa: "", ref: "", kind: null };
+  const separator = text.includes("/") ? /\// : /-/;
+  const parts = text.split(separator).map((part) => part.trim()).filter(Boolean);
   const ref = parts.find((part) => /^\d{12}$/.test(part)) ?? "";
   const vpa = parts.find((part) => /^[a-z0-9._-]{2,}@[a-z][a-z0-9-]+$/i.test(part)) ?? "";
   const name =
     parts.find(
-      (part) =>
+      (part, index) =>
+        index > 0 &&
         /^[A-Za-z][A-Za-z0-9 .&'-]{1,60}$/.test(part) &&
         !NARRATION_NOISE.test(part) &&
+        !/^(neft|imps|rtgs|upi)\s*(cr|dr)$/i.test(part) &&
         !BANK_CODES.has(part.toUpperCase()) &&
-        !/^\d+$/.test(part),
+        !/^[A-Z]{4}0[A-Z0-9]{6}$/i.test(part) &&
+        !/\d{4,}/.test(part),
     ) ?? "";
-  const kind = /\/dr\//i.test(text) ? "debit" : /\/cr\//i.test(text) ? "credit" : null;
+  const flag = head[2]?.toLowerCase();
+  const kind =
+    /\/dr\//i.test(text) || flag === "dr" ? "debit" : /\/cr\//i.test(text) || flag === "cr" ? "credit" : null;
   return { payee: name ? titleIfShouting(name) : vpa ? prettyVpa(vpa) : "", vpa, ref, kind };
 }
 
