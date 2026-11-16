@@ -15,12 +15,15 @@ type Row = Record<string, unknown>;
 export type Sql = <T extends Row = Row>(text: string, params?: unknown[]) => Promise<T[]>;
 
 let pool: pg.Pool | undefined;
-let local: Promise<PGlite> | undefined;
-let chain: Promise<unknown> = Promise.resolve();
+
+// Pages and route handlers load separate copies of this module, so the in-memory
+// database must live on globalThis or each would see its own empty ledger.
+type LocalStore = { db?: Promise<PGlite>; chain: Promise<unknown> };
+const store = ((globalThis as { __everyRupeeLocal?: LocalStore }).__everyRupeeLocal ??= { chain: Promise.resolve() });
 
 function exclusive<T>(fn: () => Promise<T>): Promise<T> {
-  const run = chain.then(fn, fn);
-  chain = run.then(
+  const run = store.chain.then(fn, fn);
+  store.chain = run.then(
     () => undefined,
     () => undefined,
   );
@@ -75,11 +78,11 @@ export async function withTransaction<T>(fn: (query: Sql) => Promise<T>): Promis
 }
 
 async function startLocal(): Promise<PGlite> {
-  local ??= openLocal().catch((error: unknown) => {
-    local = undefined;
+  store.db ??= openLocal().catch((error: unknown) => {
+    store.db = undefined;
     throw error;
   });
-  return local;
+  return store.db;
 }
 
 async function openLocal(): Promise<PGlite> {
